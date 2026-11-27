@@ -22,6 +22,9 @@ local CONFIG_PATH = HOME .. "/.config/rex/agent-awake.json"
 local OFF_PATH    = HOME .. "/.config/rex/agent-awake.off"
 local CAFFEINATE  = "/usr/bin/caffeinate"
 local TERMINAL    = "com.superlogical.terminal"
+-- The rex CLI binary. Set by install.sh in the launchd plist environment; in a
+-- terminal, PATH lookup finds it.
+local REX_BIN     = os.getenv("REX_BIN") or "rex"
 
 local defaults = {
   mode                    = "sleep", -- "sleep" (screen may sleep) | "display"
@@ -284,6 +287,63 @@ local function reconcile()
   end
 end
 
+-- ---------------------------------------------------------------------------
+-- Startup seeding
+--
+-- Event handlers only see reports that arrive after they are registered, so
+-- agents already working when this watcher starts would be missed until their
+-- next report. Seed from every terminal's current program_status instead.
+-- The installed launchd job runs with --all, so seeding all sessions matches
+-- what the handlers listen to.
+-- ---------------------------------------------------------------------------
+
+local function seed_block(bid)
+  -- The in-process rex.block.call returns empty program_status records under
+  -- a launchd connection, so read them through a fresh CLI invocation, which
+  -- connects and reads the records reliably.
+  local r = rex.exec{ REX_BIN, "block", "call", "-b", bid, "program_status" }
+  if not r or not r.ok or not r.stdout then return end
+  local data = rex.json.decode(r.stdout)
+  if type(data) ~= "table" or type(data.records) ~= "table" then return end
+  for _, rec in ipairs(data.records) do
+    if is_active(rec.state) then
+      local id = rec.id or ""
+      active[bid .. "/" .. id] = {
+        block_id = bid,
+        state    = rec.state,
+        app      = rec.app,
+      }
+    end
+  end
+end
+
+local function seed_session(sid)
+  -- A session's blocks can only be listed after the stream is attached to
+  -- that session, so attach first (attach also returns the current view).
+  local attached = rex.session.attach{ session_id = sid }
+  if type(attached) ~= "table" then return end
+  local res = rex.session.list_blocks{ session_id = sid }
+  if type(res) ~= "table" or type(res.blocks) ~= "table" then return end
+  for _, b in ipairs(res.blocks) do
+    if b.creator_name == TERMINAL and b.block_id then
+      seed_block(b.block_id)
+    end
+  end
+end
+
+local function seed()
+  local res = rex.call("session.list")
+  if type(res) ~= "table" or type(res.sessions) ~= "table" then return end
+  for _, s in ipairs(res.sessions) do
+    if s.session_id then seed_session(s.session_id) end
+  end
+  -- Attaching to individual sessions above may have narrowed event scope;
+  -- restore the all-sessions scope the --all flag gave us.
+  rex.call("session.attach_all", { event_scope = "all" })
+  rex.log("info", "agent-awake: seeded " .. count_active() .. " active record(s)")
+  recompute()
+end
+
 local tick_seconds = 60
 if cfg.deadman_seconds > 0 then
   tick_seconds = math.max(60, math.floor(cfg.deadman_seconds / 2))
@@ -296,5 +356,7 @@ rex.every(tick_seconds, function()
     refresh_hold()
   end
 end)
+
+seed()
 
 rex.log("info", "agent-awake: watching all sessions (mode=" .. cfg.mode .. ")")

@@ -35,12 +35,30 @@ last working record goes away.
 ./install.sh
 ```
 
-This copies the script to `~/.config/rex/agent-awake.lua`, writes a launchd
-agent that runs it with `--all`, and loads it. It survives reboots and restarts
-on crash. Uninstall with:
+This copies the watcher and actions to `~/.config/rex/`, writes a launchd agent
+that runs the watcher with `--all`, wires the actions into `init.lua`, and loads
+it. It survives reboots and restarts on crash. Uninstall with:
 
 ```sh
 ./uninstall.sh
+```
+
+## Control
+
+As **Rex commands** (also in the command palette):
+
+```sh
+rex do caffeinate_start     # start the watcher
+rex do caffeinate_stop      # stop it (releases any hold)
+rex do caffeinate_status    # show state
+rex do caffeinate_off       # temporary veto: keep the watcher, don't hold
+rex do caffeinate_on        # clear the veto
+```
+
+Or with the **shell CLI**:
+
+```sh
+rex-caffeinate start|stop|restart|off|on|status|log
 ```
 
 ## Configuration
@@ -82,15 +100,12 @@ REX_AGENT_AWAKE=off rex do agent-awake.lua --all
   sleep with the lid open; it does not fight macOS's clamshell behavior.
 - Only agents that emit OSC 7501 status are detected. Claude Code, Codex, and Pi
   do. For others, a process-name fallback is planned.
-- Agents already running *before* the watcher starts are not seen until their
-  next status report. Startup seeding is planned.
 
 ## Roadmap
 
-- Seed status from existing terminals on startup
-- `/caffeinate`-style controls (`status`, `stop`, `mode`)
 - Process-name fallback for agents that don't emit OSC 7501
 - Linux (`systemd-inhibit`) and Windows support
+- `/caffeinate mode` (switch `sleep`/`display` live)
 
 ## License
 

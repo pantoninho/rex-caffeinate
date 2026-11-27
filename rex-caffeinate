@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+LABEL="${REX_CAFFEINATE_LABEL:-com.rex-caffeinate.agent-awake}"
+PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
+OFF="$HOME/.config/rex/agent-awake.off"
+LOG="$HOME/Library/Logs/rex-agent-awake.log"
+GUI="gui/$(id -u)"
+
+usage() {
+  cat <<'EOF'
+rex-caffeinate — keep your Mac awake while agents work in Rex
+
+Usage: rex-caffeinate <command>
+
+  start     start the background watcher (also clears the veto)
+  stop      stop the background watcher and release any hold
+  restart   stop, then start
+  off       temporary veto: keep the watcher but don't hold sleep
+  on        clear the veto
+  status    show current state
+  log       follow the log
+
+Install/remove the watcher and this command with install.sh / uninstall.sh
+in the repository.
+EOF
+}
+
+loaded() {
+  launchctl list 2>/dev/null | grep -q "$LABEL"
+}
+
+job_pid() {
+  launchctl list 2>/dev/null | awk -v l="$LABEL" '$3 == l { print $1 }'
+}
+
+holding() {
+  local pid
+  pid="$(job_pid)"
+  [ -n "$pid" ] && pgrep -f "caffeinate.*-w $pid" >/dev/null 2>&1
+}
+
+vetoed() {
+  [ -f "$OFF" ]
+}
+
+cmd="${1:-status}"
+
+case "$cmd" in
+  start)
+    if [ ! -f "$PLIST" ]; then
+      echo "not installed — run install.sh from the repository first" >&2
+      exit 1
+    fi
+    rm -f "$OFF"
+    if loaded; then
+      echo "already running (pid $(job_pid))"
+    else
+      launchctl bootstrap "$GUI" "$PLIST"
+      echo "started $LABEL"
+    fi
+    ;;
+  stop)
+    if loaded; then
+      launchctl bootout "$GUI/$LABEL" 2>/dev/null || true
+      echo "stopped $LABEL"
+    else
+      echo "not running"
+    fi
+    ;;
+  restart)
+    "$0" stop
+    "$0" start
+    ;;
+  off)
+    mkdir -p "$(dirname "$OFF")"
+    touch "$OFF"
+    echo "veto set — holding is suppressed until you run 'rex-caffeinate on'"
+    ;;
+  on)
+    rm -f "$OFF"
+    echo "veto cleared — will hold sleep while agents work"
+    ;;
+  status)
+    if loaded; then
+      echo "service:  running (pid $(job_pid))"
+      echo "holding:  $(holding && echo 'yes — sleep prevented' || echo 'no')"
+    else
+      echo "service:  not running"
+    fi
+    echo "veto:     $(vetoed && echo 'on — holding suppressed' || echo 'off')"
+    echo "log:"
+    tail -n 6 "$LOG" 2>/dev/null | sed 's/^/  /' || echo "  (no log yet)"
+    ;;
+  log)
+    exec tail -f "$LOG"
+    ;;
+  help|-h|--help)
+    usage
+    ;;
+  *)
+    usage >&2
+    exit 1
+    ;;
+esac
