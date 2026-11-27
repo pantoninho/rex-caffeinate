@@ -7,9 +7,9 @@
 --
 -- Then control it as a Rex command or from the command palette:
 --
---   rex do caffeinate_start    start the background watcher
---   rex do caffeinate_stop     stop it (and release any hold)
---   rex do caffeinate_status   show state
+--   rex do caffeinate_agents_toggle     enable if off, disable if on
+--   rex do caffeinate_agents_status     show state
+--   rex do caffeinate_agents_restart    restart the watcher
 
 local HOME = os.getenv("HOME")
 local LABEL = os.getenv("REX_CAFFEINATE_LABEL") or "com.rex-caffeinate.agent-awake"
@@ -57,55 +57,66 @@ local function notify(text)
 end
 
 rex.action{
-  name  = "caffeinate_start",
-  title = "Start Agent Sleep Prevention",
-  run   = function()
+  name        = "caffeinate_agents_toggle",
+  title       = "Caffeinate Agents Toggle",
+  description = "Enable if currently disabled, disable if currently enabled",
+  category    = "Caffeinate",
+  run         = function()
     if not exists(PLIST) then
       notify("Not installed — run install.sh first")
       return "not installed — run install.sh from the repository first"
     end
     if loaded() then
-      notify("Agent sleep prevention already running")
-      return "already running"
+      local r = launchctl("bootout", "gui/" .. uid() .. "/" .. LABEL)
+      if r and r.ok then
+        notify("Caffeinate Agents disabled")
+        return "disabled"
+      end
+      notify("Failed to disable Caffeinate Agents")
+      return "failed to disable: " .. tostring(r and r.stderr or "unknown error")
     end
     local r = launchctl("bootstrap", "gui/" .. uid(), PLIST)
     if r and r.ok then
-      notify("Agent sleep prevention started")
-      return "started agent sleep prevention"
+      notify("Caffeinate Agents enabled")
+      return "enabled"
     end
-    notify("Failed to start agent sleep prevention")
-    return "failed to start: " .. tostring(r and r.stderr or "unknown error")
+    notify("Failed to enable Caffeinate Agents")
+    return "failed to enable: " .. tostring(r and r.stderr or "unknown error")
   end,
 }
 
 rex.action{
-  name  = "caffeinate_stop",
-  title = "Stop Agent Sleep Prevention",
-  run   = function()
-    if not loaded() then
-      notify("Agent sleep prevention is not running")
-      return "not running"
-    end
-    local r = launchctl("bootout", "gui/" .. uid() .. "/" .. LABEL)
-    if r and r.ok then
-      notify("Agent sleep prevention stopped")
-      return "stopped agent sleep prevention"
-    end
-    notify("Failed to stop agent sleep prevention")
-    return "failed to stop: " .. tostring(r and r.stderr or "unknown error")
-  end,
-}
-
-rex.action{
-  name  = "caffeinate_status",
-  title = "Agent Sleep Prevention Status",
-  run   = function()
+  name     = "caffeinate_agents_status",
+  title    = "Caffeinate Agents Status",
+  category = "Caffeinate",
+  run      = function()
     local summary = "service: " .. (loaded() and "running" or "not running")
-    notify("Agent sleep prevention — " .. summary)
+    notify("Caffeinate Agents — " .. summary)
     local lines = {}
     lines[#lines + 1] = summary
     lines[#lines + 1] = "log:"
     lines[#lines + 1] = log_tail()
     return table.concat(lines, "\n")
+  end,
+}
+
+rex.action{
+  name        = "caffeinate_agents_restart",
+  title       = "Caffeinate Agents Restart",
+  description = "Stop and start the watcher",
+  category    = "Caffeinate",
+  run         = function()
+    if not exists(PLIST) then
+      notify("Not installed — run install.sh first")
+      return "not installed — run install.sh from the repository first"
+    end
+    launchctl("bootout", "gui/" .. uid() .. "/" .. LABEL)
+    local r = launchctl("bootstrap", "gui/" .. uid(), PLIST)
+    if r and r.ok then
+      notify("Caffeinate Agents restarted")
+      return "restarted"
+    end
+    notify("Failed to restart Caffeinate Agents")
+    return "failed to restart: " .. tostring(r and r.stderr or "unknown error")
   end,
 }

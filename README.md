@@ -48,15 +48,15 @@ it. It survives reboots and restarts on crash. Uninstall with:
 As **Rex commands** (also in the command palette):
 
 ```sh
-rex do caffeinate_start     # start the watcher
-rex do caffeinate_stop      # stop it (releases any hold)
-rex do caffeinate_status    # show state
+rex do caffeinate_agents_toggle      # enable if off, disable if on
+rex do caffeinate_agents_status      # show state
+rex do caffeinate_agents_restart     # restart the watcher
 ```
 
 Or with the **shell CLI**:
 
 ```sh
-rex-caffeinate start|stop|restart|status|log
+rex-caffeinate toggle|start|stop|restart|status|log
 ```
 
 ## Configuration

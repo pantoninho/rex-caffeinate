@@ -90,7 +90,7 @@ echo "launched:  $LABEL"
 echo "logs:      $LOG_FILE"
 echo
 echo "control with:"
-echo "  rex do caffeinate_start / caffeinate_stop / caffeinate_status"
-echo "  rex-caffeinate start|stop|status|log"
+echo "  rex do caffeinate_agents_toggle / caffeinate_agents_status / caffeinate_agents_restart"
+echo "  rex-caffeinate toggle|start|stop|restart|status|log"
 echo
 echo "configure by creating $DEST_DIR/agent-awake.json (see README)."

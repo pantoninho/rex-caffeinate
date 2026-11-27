@@ -12,6 +12,7 @@ rex-caffeinate — keep your Mac awake while agents work in Rex
 
 Usage: rex-caffeinate <command>
 
+  toggle    enable if disabled, disable if enabled
   start     start the background watcher
   stop      stop the background watcher and release any hold
   restart   stop, then start
@@ -40,6 +41,19 @@ holding() {
 cmd="${1:-status}"
 
 case "$cmd" in
+  toggle)
+    if loaded; then
+      launchctl bootout "$GUI/$LABEL" 2>/dev/null || true
+      echo "disabled $LABEL"
+    else
+      if [ ! -f "$PLIST" ]; then
+        echo "not installed — run install.sh from the repository first" >&2
+        exit 1
+      fi
+      launchctl bootstrap "$GUI" "$PLIST"
+      echo "enabled $LABEL"
+    fi
+    ;;
   start)
     if [ ! -f "$PLIST" ]; then
       echo "not installed — run install.sh from the repository first" >&2
