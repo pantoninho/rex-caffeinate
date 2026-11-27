@@ -7,7 +7,8 @@
 --
 -- Then control it as a Rex command or from the command palette:
 --
---   rex do caffeinate_agents_toggle     enable if off, disable if on
+--   rex do caffeinate_agents_enable     start the watcher
+--   rex do caffeinate_agents_disable    stop it (releases any hold)
 --   rex do caffeinate_agents_status     show state
 --   rex do caffeinate_agents_restart    restart the watcher
 
@@ -57,23 +58,17 @@ local function notify(text)
 end
 
 rex.action{
-  name        = "caffeinate_agents_toggle",
-  title       = "Caffeinate Agents Toggle",
-  description = "Enable if currently disabled, disable if currently enabled",
-  category    = "Caffeinate",
-  run         = function()
+  name     = "caffeinate_agents_enable",
+  title    = "Caffeinate Agents Enable",
+  category = "Caffeinate",
+  run      = function()
     if not exists(PLIST) then
       notify("Not installed — run install.sh first")
       return "not installed — run install.sh from the repository first"
     end
     if loaded() then
-      local r = launchctl("bootout", "gui/" .. uid() .. "/" .. LABEL)
-      if r and r.ok then
-        notify("Caffeinate Agents disabled")
-        return "disabled"
-      end
-      notify("Failed to disable Caffeinate Agents")
-      return "failed to disable: " .. tostring(r and r.stderr or "unknown error")
+      notify("Caffeinate Agents already enabled")
+      return "already enabled"
     end
     local r = launchctl("bootstrap", "gui/" .. uid(), PLIST)
     if r and r.ok then
@@ -82,6 +77,25 @@ rex.action{
     end
     notify("Failed to enable Caffeinate Agents")
     return "failed to enable: " .. tostring(r and r.stderr or "unknown error")
+  end,
+}
+
+rex.action{
+  name     = "caffeinate_agents_disable",
+  title    = "Caffeinate Agents Disable",
+  category = "Caffeinate",
+  run      = function()
+    if not loaded() then
+      notify("Caffeinate Agents already disabled")
+      return "already disabled"
+    end
+    local r = launchctl("bootout", "gui/" .. uid() .. "/" .. LABEL)
+    if r and r.ok then
+      notify("Caffeinate Agents disabled")
+      return "disabled"
+    end
+    notify("Failed to disable Caffeinate Agents")
+    return "failed to disable: " .. tostring(r and r.stderr or "unknown error")
   end,
 }
 
