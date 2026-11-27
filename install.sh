@@ -91,6 +91,6 @@ echo "logs:      $LOG_FILE"
 echo
 echo "control with:"
 echo "  rex do caffeinate_start / caffeinate_stop / caffeinate_status"
-echo "  rex-caffeinate start|stop|status|off|on|log"
+echo "  rex-caffeinate start|stop|status|log"
 echo
 echo "configure by creating $DEST_DIR/agent-awake.json (see README)."

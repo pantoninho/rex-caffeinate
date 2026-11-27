@@ -51,14 +51,12 @@ As **Rex commands** (also in the command palette):
 rex do caffeinate_start     # start the watcher
 rex do caffeinate_stop      # stop it (releases any hold)
 rex do caffeinate_status    # show state
-rex do caffeinate_off       # temporary veto: keep the watcher, don't hold
-rex do caffeinate_on        # clear the veto
 ```
 
 Or with the **shell CLI**:
 
 ```sh
-rex-caffeinate start|stop|restart|off|on|status|log
+rex-caffeinate start|stop|restart|status|log
 ```
 
 ## Configuration
@@ -82,15 +80,6 @@ Optional, at `~/.config/rex/agent-awake.json`. Every field is optional.
 | `treat_blocked_as_active` | `false` | When `true`, also hold through `blocked` (an agent waiting on you). Conservative fallback for agents that misreport subagent work as `blocked`. |
 | `deadman_seconds` | `1800` | `caffeinate` auto-expires after this many seconds; the watcher refreshes it on a timer. `0` disables the timeout. |
 | `notify` | `false` | macOS notification on hold/release. |
-
-## Emergency stop
-
-Create the veto file (checked before every hold) or set the env var:
-
-```sh
-touch ~/.config/rex/agent-awake.off   # stop holding; delete the file to resume
-REX_AGENT_AWAKE=off rex do agent-awake.lua --all
-```
 
 ## Limitations
 

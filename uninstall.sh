@@ -17,4 +17,4 @@ else
 fi
 
 echo "uninstalled $LABEL"
-echo "left $HOME/.config/rex/init.lua and agent-awake.json (and agent-awake.off) in place; remove them if you like."
+echo "left $HOME/.config/rex/init.lua and agent-awake.json in place; remove them if you like."

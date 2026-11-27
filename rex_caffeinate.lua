@@ -10,13 +10,10 @@
 --   rex do caffeinate_start    start the background watcher
 --   rex do caffeinate_stop     stop it (and release any hold)
 --   rex do caffeinate_status   show state
---   rex do caffeinate_off      temporary veto: keep the watcher, don't hold
---   rex do caffeinate_on       clear the veto
 
 local HOME = os.getenv("HOME")
 local LABEL = os.getenv("REX_CAFFEINATE_LABEL") or "com.rex-caffeinate.agent-awake"
 local PLIST = HOME .. "/Library/LaunchAgents/" .. LABEL .. ".plist"
-local OFF = HOME .. "/.config/rex/agent-awake.off"
 local LOG = HOME .. "/Library/Logs/rex-agent-awake.log"
 
 local function exists(path)
@@ -67,7 +64,6 @@ rex.action{
       notify("Not installed — run install.sh first")
       return "not installed — run install.sh from the repository first"
     end
-    os.remove(OFF)
     if loaded() then
       notify("Agent sleep prevention already running")
       return "already running"
@@ -101,28 +97,6 @@ rex.action{
 }
 
 rex.action{
-  name  = "caffeinate_off",
-  title = "Agent Sleep Prevention: Temporary Veto",
-  run   = function()
-    rex.exec{ "mkdir", "-p", HOME .. "/.config/rex" }
-    local f = io.open(OFF, "w")
-    if f then f:close() end
-    notify("Holding suppressed — run caffeinate_on to resume")
-    return "holding suppressed — run caffeinate_on to resume"
-  end,
-}
-
-rex.action{
-  name  = "caffeinate_on",
-  title = "Agent Sleep Prevention: Clear Veto",
-  run   = function()
-    os.remove(OFF)
-    notify("Agent sleep prevention holding resumed")
-    return "holding resumed"
-  end,
-}
-
-rex.action{
   name  = "caffeinate_status",
   title = "Agent Sleep Prevention Status",
   run   = function()
@@ -130,7 +104,6 @@ rex.action{
     notify("Agent sleep prevention — " .. summary)
     local lines = {}
     lines[#lines + 1] = summary
-    lines[#lines + 1] = "veto:    " .. (exists(OFF) and "on (holding suppressed)" or "off")
     lines[#lines + 1] = "log:"
     lines[#lines + 1] = log_tail()
     return table.concat(lines, "\n")

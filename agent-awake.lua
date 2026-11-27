@@ -12,14 +12,9 @@
 --
 -- Configuration (all fields optional):
 --   ~/.config/rex/agent-awake.json   (see README for the schema)
---
--- Emergency stop (an absolute veto, checked before every hold):
---   touch ~/.config/rex/agent-awake.off
---   REX_AGENT_AWAKE=off  (or set it in the launchd environment)
 
 local HOME = os.getenv("HOME")
 local CONFIG_PATH = HOME .. "/.config/rex/agent-awake.json"
-local OFF_PATH    = HOME .. "/.config/rex/agent-awake.off"
 local CAFFEINATE  = "/usr/bin/caffeinate"
 local TERMINAL    = "com.superlogical.terminal"
 -- The rex CLI binary. Set by install.sh in the launchd plist environment; in a
@@ -107,13 +102,6 @@ local function battery()
   return on_battery, pct and tonumber(pct) or nil
 end
 
-local function vetoed()
-  if os.getenv("REX_AGENT_AWAKE") == "off" then return true end
-  local f = io.open(OFF_PATH, "r")
-  if f then f:close(); return true end
-  return false
-end
-
 local function below_battery_floor()
   if cfg.battery_floor <= 0 then return false end
   local on_battery, pct = battery()
@@ -157,10 +145,6 @@ detect_own_pid()
 
 local function start_hold()
   if hold then return end
-  if vetoed() then
-    rex.log("info", "agent-awake: hold suppressed (off flag or REX_AGENT_AWAKE=off)")
-    return
-  end
   if below_battery_floor() then
     rex.log("info", "agent-awake: hold suppressed (battery floor)")
     return
@@ -249,8 +233,8 @@ end)
 --
 -- Re-reads the current status of every tracked block, so a missed or
 -- out-of-order event can't pin the machine awake. Also re-attempts the hold
--- when it was suppressed by the battery floor or the veto flag, and refreshes
--- the deadman timer.
+-- when it was suppressed by the battery floor, and refreshes the deadman
+-- timer.
 -- ---------------------------------------------------------------------------
 
 local function reconcile()
