@@ -69,6 +69,7 @@ local cfg = load_config()
 
 local active = {} -- key -> { block_id = ..., state = ..., app = ... }
 local hold   = nil -- caffeinate handle from rex.exec.start, or nil
+local own_pid = nil -- this rex do process's PID, for caffeinate -w
 
 local function is_active(state)
   if state == "working" then return true end
@@ -127,12 +128,29 @@ local function caffeinate_args()
   else
     args[#args + 1] = "-i"
   end
+  -- Die when this watcher process exits, so a crash or Ctrl-C can't leave
+  -- caffeinate running. (detach=true below otherwise lets it outlive us.)
+  if own_pid then
+    args[#args + 1] = "-w"
+    args[#args + 1] = tostring(own_pid)
+  end
   if cfg.deadman_seconds > 0 then
     args[#args + 1] = "-t"
     args[#args + 1] = tostring(cfg.deadman_seconds)
   end
   return args
 end
+
+-- Detect our own PID (declared above) so caffeinate -w can bind to us.
+local function detect_own_pid()
+  local r = rex.exec{ "sh", "-c", "echo $PPID" }
+  if r and r.ok and r.stdout then
+    local pid = r.stdout:match("%d+")
+    if pid then own_pid = tonumber(pid) end
+  end
+end
+
+detect_own_pid()
 
 local function start_hold()
   if hold then return end
@@ -144,7 +162,10 @@ local function start_hold()
     rex.log("info", "agent-awake: hold suppressed (battery floor)")
     return
   end
-  hold = rex.exec.start(caffeinate_args())
+  -- detach = true keeps caffeinate alive after this handler/timer returns;
+  -- without it Rex stops the command as soon as start_hold() returns, which
+  -- would release the hold immediately.
+  hold = rex.exec.start(caffeinate_args(), { detach = true })
   if not hold then
     rex.log("warn", "agent-awake: failed to start caffeinate")
     return
@@ -166,7 +187,7 @@ end
 local function refresh_hold()
   if not hold then return end
   local old = hold
-  local new = rex.exec.start(caffeinate_args())
+  local new = rex.exec.start(caffeinate_args(), { detach = true })
   if new then
     hold = new
     old:kill()
